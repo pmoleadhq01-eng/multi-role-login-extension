@@ -1,7 +1,8 @@
 // 以 chrome.scripting.executeScript 注入，所以每個函式都必須自成一體，不能引用外部變數。
 
+// fixedCode：網站設定的測試用固定驗證碼（選填）。
 // 找登入欄位並填入。回傳 password（可送出）、username（兩段式登入的第一段）、extra（還有其他欄位要人工填）、change（更改密碼的畫面，不填）、none。
-export async function fillLogin(username, password, skipUsername, timeout) {
+export async function fillLogin(username, password, skipUsername, timeout, fixedCode) {
   const shown = (el) => !el.disabled && !el.readOnly && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
   const inputs = () => [...document.querySelectorAll('input')].filter(shown);
   const isText = (el) => ['text', 'email', 'tel', 'number'].includes(el.type);
@@ -29,7 +30,30 @@ export async function fillLogin(username, password, skipUsername, timeout) {
       if (user && !(skipUsername && user.value)) put(user, username);
       put(pass, password);
       const extra = scope.find((el) => isText(el) && el !== user && !el.value && (pass.form || looksUser(el)));
-      if (extra) { extra.focus(); return 'extra'; }
+      if (extra) {
+        extra.focus();
+        // 驗證碼由使用者看圖輸入；打滿欄位上限的字數後代按登入，省去點欄位與按鈕的動作。
+        const isCode = /captcha|verif|valid|code|驗證碼|檢核碼/i.test(hint(extra));
+        const others = scope.filter((el) => isText(el) && el !== user && el !== extra && !el.value);
+        // 測試站後端設定為固定驗證碼時，直接填入管理頁設定的固定值並送出；不讀圖、不辨識。
+        if (isCode && !others.length && fixedCode) { put(extra, fixedCode); return 'password'; }
+        if (isCode && !others.length && extra.maxLength >= 3 && extra.maxLength <= 8 && !extra.dataset.mrlAutoSubmit) {
+          extra.dataset.mrlAutoSubmit = '1';
+          let sent = false;
+          extra.addEventListener('input', (e) => {
+            if (sent || e.isComposing || extra.value.trim().length !== extra.maxLength || !pass.value) return;
+            const text = (b) => (b.innerText || b.value || b.getAttribute('aria-label') || '').trim();
+            const buttons = [...(pass.form ?? document).querySelectorAll('button, input[type=submit]')]
+              .filter((b) => b.getClientRects().length > 0 && !b.disabled);
+            const button = buttons.find((b) => /^(登入|登錄|log ?in|sign ?in)$/i.test(text(b))) ?? (pass.form && buttons.find((b) => b.type === 'submit'));
+            if (!button) return; // 找不到登入鈕就維持原本做法，由使用者自己按
+            sent = true;
+            setTimeout(() => { sent = false; }, 3000); // 驗證碼打錯留在原頁時，可以重打再送
+            button.click();
+          });
+        }
+        return 'extra';
+      }
       return 'password';
     }
     if (!skipUsername) {

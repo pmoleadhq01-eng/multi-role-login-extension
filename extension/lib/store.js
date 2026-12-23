@@ -1,5 +1,5 @@
 // 網站與角色存在 chrome.storage.local（只在這台電腦，不會同步到 Google 帳號）。
-// site: { id, name, loginUrl, formOrigin, accounts: [{ id, role, color, username, password }] }
+// site: { id, name, loginUrl, formOrigin, fixedCode, accounts: [{ id, role, color, username, password }] }
 
 export const COLORS = ['blue', 'red', 'green', 'orange', 'purple', 'cyan', 'pink', 'yellow', 'grey'];
 export const COLOR_NAMES = {

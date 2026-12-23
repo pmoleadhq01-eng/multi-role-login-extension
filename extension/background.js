@@ -636,7 +636,7 @@ async function login(tabId, url, documentId) {
 
   // 帳號送出後頁面可能換頁，也可能留在原地長出密碼欄，所以最多跑兩輪。
   for (let round = 0; round < 2; round++) {
-    const step = await inject(fillLogin, [account.username, account.password, pending.userDone, pending.manual ? 3000 : 10_000]);
+    const step = await inject(fillLogin, [account.username, account.password, pending.userDone, pending.manual ? 3000 : 10_000, site.fixedCode || '']);
     if (step === 'username') {
       pending.userDone = true;
       await saveLive();
@@ -647,7 +647,7 @@ async function login(tabId, url, documentId) {
     if (step === 'extra') {
       // 由使用者送出，不會有反覆重送的問題。驗證碼打錯退回登入頁時，再幫忙填一次帳密。
       Object.assign(pending, { until: Date.now() + MANUAL_WINDOW, manual: true, userDone: false });
-      return note('帳號密碼已填好，請在分頁裡輸入驗證碼等其他欄位，再按登入。');
+      return note('帳號密碼已填好，游標已停在驗證碼欄，打滿字數會自動登入；有其他欄位時請填完再按登入。');
     }
     if (step === 'change') {
       delete live.pending[tabId];
