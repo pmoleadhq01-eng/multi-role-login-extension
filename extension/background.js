@@ -497,7 +497,11 @@ async function openAccount(accountId, { active = true, fresh = false, here } = {
     if (inGroup === null) await group(tabId, accountId);
     else if (!reuse) await chrome.tabs.group({ tabIds: [tabId], groupId: inGroup });
   }
-  if (active) await chrome.windows.update((await chrome.tabs.get(tabId)).windowId, { focused: true });
+  if (active) {
+    // 放進收合中的群組時，Chrome 會把畫面切到別的分頁；重新選回來（群組會跟著展開）
+    await chrome.tabs.update(tabId, { active: true }).catch(() => {});
+    await chrome.windows.update((await chrome.tabs.get(tabId)).windowId, { focused: true });
+  }
   heals.delete(tabId); // 重新開始，自動重新載入的次數也重算
   await chrome.tabs.update(tabId, { url });
   if (fresh) for (const other of tabsOf(accountId)) if (other !== tabId) await chrome.tabs.reload(other).catch(() => {});
